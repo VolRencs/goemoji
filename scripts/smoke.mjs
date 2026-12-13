@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EmojiPicker, parseEmojiData } from "../dist/index.js";
+import { EmojiPicker, parseEmojiData, useEmojiData } from "../dist/index.js";
 import {
   customEmojiUrl,
+  normalizeEmojiText,
   parseCustomEmoji,
+  sameEmojiValue,
   stripVariationSelectors,
   toDiscordEmoji,
   toDiscordReaction,
@@ -26,7 +28,15 @@ const tiny = {
 };
 
 const tinyHtml = renderToStaticMarkup(
-  createElement(EmojiPicker, { data: tiny, serverEmojis, onSelect: () => {} }),
+  createElement(EmojiPicker, {
+    data: tiny,
+    serverEmojis,
+    columns: 9,
+    locale: "ru",
+    recentKey: "goplay:emoji-recent",
+    onEscape: () => {},
+    onSelect: () => {},
+  }),
 );
 for (const fragment of [
   "ge-root",
@@ -60,8 +70,18 @@ assert.ok(html.length > 5000, `подозрительно короткая ра�
 assert.ok(html.includes("Смайлики и эмоции"));
 assert.ok(html.includes('role="listbox"'));
 
+function HookProbe() {
+  const { loading } = useEmojiData(() => Promise.resolve(tiny), []);
+  return createElement("span", null, String(loading));
+}
+
+assert.equal(renderToStaticMarkup(createElement(HookProbe)), "<span>true</span>");
+
 assert.equal(parseCustomEmoji("<a:blob:42>")?.animated, true);
 assert.equal(stripVariationSelectors("❤️"), "❤");
+assert.equal(normalizeEmojiText("❤️"), "❤");
+assert.equal(sameEmojiValue("<a:blob:42>", "blob", "blob:42"), true);
+assert.equal(sameEmojiValue("❤️", "❤", "❤"), true);
 assert.deepEqual(toDiscordEmoji("<a:blob:42>"), { id: "42", name: "blob", animated: true });
 assert.equal(toDiscordReaction("<:blob:42>"), "blob:42");
 

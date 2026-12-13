@@ -5,8 +5,8 @@
   --ge-border: #1a1b1e;
   --ge-text: #dbdee1;
   --ge-muted: #949ba4;
-  --ge-hover: rgba(255, 255, 255, 0.06);
-  --ge-active: rgba(88, 101, 242, 0.4);
+  --ge-hover: rgb(255 255 255 / 6%);
+  --ge-active: rgb(88 101 242 / 40%);
   --ge-accent: #5865f2;
   --ge-radius: 6px;
   --ge-list-height: 320px;
@@ -63,19 +63,23 @@
   flex: none;
 }
 
-.ge-tone {
+.ge-tone,
+.ge-tone-item {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
   padding: 0;
-  background: var(--ge-panel);
-  border: 1px solid transparent;
   border-radius: 4px;
   font-family: var(--ge-font-emoji);
   font-size: 17px;
   line-height: 1;
   cursor: pointer;
+}
+
+.ge-tone {
+  width: 32px;
+  height: 32px;
+  background: var(--ge-panel);
+  border: 1px solid transparent;
 }
 
 .ge-tone:hover,
@@ -103,22 +107,14 @@
   background: var(--ge-surface);
   border: 1px solid var(--ge-border);
   border-radius: var(--ge-radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
 }
 
 .ge-tone-item {
-  display: grid;
-  place-items: center;
   width: 30px;
   height: 30px;
-  padding: 0;
   background: none;
   border: 0;
-  border-radius: 4px;
-  font-family: var(--ge-font-emoji);
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .ge-tone-item:hover,
@@ -200,7 +196,8 @@
   padding: 0 8px;
 }
 
-.ge-header {
+.ge-header,
+.ge-sticky {
   display: flex;
   align-items: center;
   height: var(--ge-header-height, 26px);
@@ -210,6 +207,16 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.ge-sticky {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  background: var(--ge-bg);
+  pointer-events: none;
 }
 
 .ge-cell {
@@ -236,25 +243,6 @@
 
 .ge-cell[data-active] {
   background: var(--ge-active);
-}
-
-.ge-sticky {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  height: var(--ge-header-height, 26px);
-  padding: 0 8px;
-  background: var(--ge-bg);
-  color: var(--ge-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  pointer-events: none;
 }
 
 .ge-empty {

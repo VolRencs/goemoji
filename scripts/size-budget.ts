@@ -11,8 +11,8 @@ function bundleBytes(entry: string): { bytes: Buffer; files: string[] } {
 }
 
 const BUDGETS = [
-  { file: "dist/index.js", limit: 9 * 1024, label: "JS" },
-  { file: "dist/styles.css", limit: 5 * 1024, label: "CSS" },
+  { file: "dist/index.js", limit: 7.5 * 1024, label: "JS" },
+  { file: "dist/styles.css", limit: 2 * 1024, label: "CSS" },
   { file: "data/ru.json", limit: 55 * 1024, label: "данные ru" },
   { file: "data/en.json", limit: 45 * 1024, label: "данные en" },
 ] as const;

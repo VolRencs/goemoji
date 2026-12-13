@@ -1,3 +1,0 @@
-minimumReleaseAgeExclude:
-  - '@tsdown/css@0.23.3'
-  - tsdown@0.23.3

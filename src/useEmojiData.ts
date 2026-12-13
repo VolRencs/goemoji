@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { parseEmojiData, type EmojiData } from "./data.ts";
 
 export type UseEmojiDataResult = {
@@ -18,21 +18,17 @@ export function useEmojiData(
     error: null,
     loading: true,
   });
-  const loadRef = useRef(load);
-
-  useEffect(() => {
-    loadRef.current = load;
-  });
+  const loadData = useEffectEvent(load);
 
   useEffect(() => {
     let alive = true;
     setResult({ data: null, error: null, loading: true });
-    Promise.resolve()
-      .then(() => loadRef.current())
-      .then((raw) => {
-        if (alive) setResult({ data: parseEmojiData(raw), error: null, loading: false });
-      })
-      .catch((cause: unknown) => {
+
+    void (async () => {
+      try {
+        const data = parseEmojiData(await loadData());
+        if (alive) setResult({ data, error: null, loading: false });
+      } catch (cause) {
         if (!alive) return;
         setResult({
           data: null,
@@ -42,7 +38,9 @@ export function useEmojiData(
               ? cause
               : new Error("goemoji: не удалось загрузить данные эмодзи", { cause }),
         });
-      });
+      }
+    })();
+
     return () => {
       alive = false;
     };

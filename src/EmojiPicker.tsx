@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactElement,
 } from "react";
 import {
   buildLayout,
@@ -23,6 +24,7 @@ import {
   sectionOffset,
   serverEmojiToEmoji,
   skinToneVariation,
+  SKIN_TONE_BASE,
   SKIN_TONES,
   visibleRange,
   type Cell,
@@ -36,15 +38,14 @@ import {
 import { stripVariationSelectors } from "./discord.ts";
 import { EmojiList } from "./EmojiList.tsx";
 import {
-  GRID_GAP,
   RECENT_TAB_ICON,
   SERVER_TAB_ICON,
-  SKIN_TONE_BASE,
   categoryIcon,
   labelsFor,
   type Labels,
 } from "./labels.ts";
 
+const GRID_GAP = 2;
 const TONE_STORAGE_KEY = "goemoji:tone";
 const DEFAULT_RECENT_KEY = "goemoji:recent";
 const DEFAULT_COLUMNS = 8;
@@ -63,7 +64,6 @@ type ViewState = {
 
 type ViewInput = {
   layout: Layout;
-  sections: readonly Section[];
   searching: boolean;
   scrollTop: number;
   viewportHeight: number;
@@ -73,7 +73,6 @@ type ViewInput = {
 
 function computeView({
   layout,
-  sections,
   searching,
   scrollTop,
   viewportHeight,
@@ -82,15 +81,31 @@ function computeView({
 }: ViewInput): ViewState {
   const [start, end] = visibleRange(layout, scrollTop, viewportHeight, OVERSCAN);
   const section = pinned ?? (searching ? -1 : sectionAt(layout, scrollTop, maxScroll));
-  const headerRow = section >= 0 ? layout.sectionRows[section] : undefined;
-  const sticky =
-    !searching &&
-    headerRow !== undefined &&
-    headerRow >= 0 &&
-    (layout.offsets[headerRow] ?? 0) + layout.headerHeight <= scrollTop + 1
-      ? (sections[section]?.label ?? null)
-      : null;
+  let sticky: string | null = null;
+
+  if (!searching && section >= 0) {
+    const row = layout.sectionRows[section];
+    if (row !== undefined && row >= 0) {
+      const header = layout.rows[row];
+      if (
+        header?.kind === "header" &&
+        (layout.offsets[row] ?? 0) + layout.headerHeight <= scrollTop + 1
+      ) {
+        sticky = header.label;
+      }
+    }
+  }
+
   return { start, end, section, sticky };
+}
+
+function sameView(a: ViewState, b: ViewState): boolean {
+  return (
+    a.start === b.start &&
+    a.end === b.end &&
+    a.section === b.section &&
+    a.sticky === b.sticky
+  );
 }
 
 function glideTo(element: HTMLElement, to: number, onFrame: () => void): () => void {
@@ -156,7 +171,7 @@ export function EmojiPicker({
   serverIconUrl,
   autoFocus = true,
   className,
-}: EmojiPickerProps) {
+}: EmojiPickerProps): ReactElement {
   const gridColumns = Number.isFinite(columns) ? Math.max(1, Math.trunc(columns)) : DEFAULT_COLUMNS;
   const gridCellSize = Number.isFinite(cellSize)
     ? Math.max(1, Math.trunc(cellSize))
@@ -170,13 +185,23 @@ export function EmojiPicker({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<Cell | null>(null);
   const [viewportHeight, setViewportHeight] = useState(320);
-  const pinnedRef = useRef<number | null>(null);
-  const glideRef = useRef<(() => void) | null>(null);
   const [toneOpen, setToneOpen] = useState(false);
   const [recent, setRecentState] = useState<string[]>([]);
-  const recentRef = useRef<string[]>([]);
   const [internalTone, setInternalTone] = useState<SkinTone>("none");
   const tone = skinTone ?? internalTone;
+
+  const pinnedRef = useRef<number | null>(null);
+  const glideRef = useRef<(() => void) | null>(null);
+  const recentRef = useRef<string[]>([]);
+  const generatedId = useId().replace(/[^\w-]/g, "");
+  const listId = `ge-list-${generatedId}`;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const frameRef = useRef<number | null>(null);
+  const toneButtonRef = useRef<HTMLButtonElement>(null);
+  const tonePopRef = useRef<HTMLDivElement>(null);
+  const toneFocusRef = useRef<"first" | "last" | null>(null);
 
   const setRecent = useCallback((next: string[]) => {
     recentRef.current = next;
@@ -192,25 +217,6 @@ export function EmojiPicker({
     const next = readTone();
     setInternalTone((previous) => (previous === next ? previous : next));
   }, [skinTone]);
-
-  const generatedId = useId().replace(/[^\w-]/g, "");
-  const listId = `ge-list-${generatedId}`;
-  const rootRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const frameRef = useRef<number | null>(null);
-  const toneButtonRef = useRef<HTMLButtonElement>(null);
-  const tonePopRef = useRef<HTMLDivElement>(null);
-  const toneFocusRef = useRef<"first" | "last" | null>(null);
-
-  const pinSection = useCallback((index: number | null) => {
-    pinnedRef.current = index;
-  }, []);
-
-  const cancelGlide = useCallback(() => {
-    glideRef.current?.();
-    glideRef.current = null;
-  }, []);
 
   const serverEntries = useMemo(
     () => (serverEmojis ?? []).map(serverEmojiToEmoji),
@@ -239,6 +245,15 @@ export function EmojiPicker({
         .filter((emoji): emoji is Emoji => emoji !== undefined),
     [recent, emojiByValue],
   );
+  const byCategory = useMemo(() => {
+    const map = new Map<number, Emoji[]>();
+    for (const emoji of data.emojis) {
+      const list = map.get(emoji.category);
+      if (list) list.push(emoji);
+      else map.set(emoji.category, [emoji]);
+    }
+    return map;
+  }, [data.emojis]);
 
   const { sections, tabs } = useMemo(() => {
     const needle = query.trim();
@@ -246,20 +261,9 @@ export function EmojiPicker({
       const hits = searchEmojis(merged, needle);
       const server = hits.filter((emoji) => emoji.server);
       const unicode = hits.filter((emoji) => !emoji.server);
-      return {
-        sections: [
-          { emojis: unicode },
-          ...(server.length ? [{ label: labels.server, emojis: server }] : []),
-        ] as Section[],
-        tabs: [] as TabMeta[],
-      };
-    }
-
-    const byCategory = new Map<number, Emoji[]>();
-    for (const emoji of data.emojis) {
-      const list = byCategory.get(emoji.category);
-      if (list) list.push(emoji);
-      else byCategory.set(emoji.category, [emoji]);
+      const nextSections: Section[] = [{ emojis: unicode }];
+      if (server.length) nextSections.push({ label: labels.server, emojis: server });
+      return { sections: nextSections, tabs: [] as TabMeta[] };
     }
 
     const nextSections: Section[] = [];
@@ -283,7 +287,16 @@ export function EmojiPicker({
       nextTabs.push({ icon: categoryIcon(category.key), title: category.label });
     });
     return { sections: nextSections, tabs: nextTabs };
-  }, [query, merged, recentEmojis, data.categories, data.emojis, serverEntries, labels, serverIconUrl]);
+  }, [
+    query,
+    merged,
+    recentEmojis,
+    data.categories,
+    serverEntries,
+    labels,
+    serverIconUrl,
+    byCategory,
+  ]);
 
   const rowHeight = gridCellSize + GRID_GAP;
   const layout = useMemo(
@@ -294,68 +307,64 @@ export function EmojiPicker({
   const searching = query.trim().length > 0;
 
   const [view, setView] = useState<ViewState>(() =>
-    computeView({ layout, sections, searching, scrollTop: 0, viewportHeight, maxScroll: 0, pinned: null }),
+    computeView({ layout, searching, scrollTop: 0, viewportHeight, maxScroll: 0, pinned: null }),
   );
 
   const syncView = useCallback(() => {
     const element = scrollRef.current;
     const scrollTop = element?.scrollTop ?? 0;
     const maxScroll = element ? Math.max(0, element.scrollHeight - element.clientHeight) : 0;
-    const current = pinnedRef.current;
+    let pinned = pinnedRef.current;
 
-    let active = current;
-    if (active !== null) {
-      const target = sectionOffset(layout, active);
+    if (pinned !== null) {
+      const target = sectionOffset(layout, pinned);
       if (Math.abs(scrollTop - target) <= 1 || (maxScroll > 0 && scrollTop >= maxScroll - 1)) {
-        pinSection(null);
-        active = null;
+        pinnedRef.current = null;
+        pinned = null;
       }
     }
 
     const next = computeView({
       layout,
-      sections,
       searching,
       scrollTop,
       viewportHeight,
       maxScroll,
-      pinned: active,
+      pinned,
     });
-    setView((previous) =>
-      previous.start === next.start &&
-      previous.end === next.end &&
-      previous.section === next.section &&
-      previous.sticky === next.sticky
-        ? previous
-        : next,
-    );
-  }, [layout, pinSection, searching, sections, viewportHeight]);
+    setView((previous) => (sameView(previous, next) ? previous : next));
+  }, [layout, searching, viewportHeight]);
 
   const activeFlat = active ? flatIndexAt(layout, active) : -1;
   const activeId = activeFlat >= 0 ? `${listId}-${activeFlat}` : null;
 
-  const onScroll = useCallback(() => {
+  const onScroll = () => {
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
       syncView();
     });
-  }, [syncView]);
+  };
 
   useEffect(() => () => {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
-    cancelGlide();
-  }, [cancelGlide]);
+    glideRef.current?.();
+  }, []);
 
   useEffect(() => {
     syncView();
   }, [syncView]);
 
   useEffect(() => {
-    cancelGlide();
-    pinSection(null);
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    glideRef.current?.();
+    glideRef.current = null;
+    pinnedRef.current = null;
     setActive(null);
-  }, [cancelGlide, layout, pinSection]);
+  }, [layout]);
 
   useEffect(() => {
     if (active && (active.row < view.start || active.row >= view.end)) setActive(null);
@@ -371,10 +380,10 @@ export function EmojiPicker({
     return () => observer.disconnect();
   }, []);
 
-  const closeTone = useCallback((restoreFocus = true) => {
+  const closeTone = (restoreFocus = true) => {
     setToneOpen(false);
     if (restoreFocus) toneButtonRef.current?.focus();
-  }, []);
+  };
 
   const focusToneItem = useCallback((index: number) => {
     const items = tonePopRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitemradio]");
@@ -449,25 +458,19 @@ export function EmojiPicker({
     setToneOpen(true);
   };
 
-  const jumpTo = useCallback(
-    (top: number) => {
-      const element = scrollRef.current;
-      if (element) element.scrollTop = top;
-      syncView();
-    },
-    [syncView],
-  );
+  const jumpTo = (top: number) => {
+    const element = scrollRef.current;
+    if (element) element.scrollTop = top;
+    syncView();
+  };
 
-  const selectSection = useCallback(
-    (index: number) => {
-      pinSection(index);
-      syncView();
-      cancelGlide();
-      const element = scrollRef.current;
-      if (element) glideRef.current = glideTo(element, sectionOffset(layout, index), syncView);
-    },
-    [cancelGlide, layout, pinSection, syncView],
-  );
+  const selectSection = (index: number) => {
+    pinnedRef.current = index;
+    syncView();
+    glideRef.current?.();
+    const element = scrollRef.current;
+    if (element) glideRef.current = glideTo(element, sectionOffset(layout, index), syncView);
+  };
 
   const onTabsKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (
@@ -478,69 +481,61 @@ export function EmojiPicker({
     ) {
       return;
     }
-    const tabs = Array.from(
+    const buttons = Array.from(
       event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
     );
-    if (!tabs.length) return;
+    if (!buttons.length) return;
     event.preventDefault();
     event.stopPropagation();
     const current = Math.max(
       0,
-      tabs.indexOf(document.activeElement as HTMLButtonElement),
+      buttons.indexOf(document.activeElement as HTMLButtonElement),
     );
     const index =
       event.key === "Home"
         ? 0
         : event.key === "End"
-          ? tabs.length - 1
-          : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    tabs[index]?.focus();
+          ? buttons.length - 1
+          : (current + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[index]?.focus();
     selectSection(index);
   };
 
-  const stopGlide = useCallback(() => {
-    cancelGlide();
-    pinSection(null);
-  }, [cancelGlide, pinSection]);
+  const stopGlide = () => {
+    glideRef.current?.();
+    glideRef.current = null;
+    pinnedRef.current = null;
+  };
 
-  const select = useCallback(
-    (emoji: Emoji) => {
-      stopGlide();
-      onSelect(emoji);
-      if (recentKey === false) return;
-      const value = stripVariationSelectors(emoji.value);
-      const next = [
-        value,
-        ...recentRef.current.filter((recentValue) => recentValue !== value),
-      ].slice(0, MAX_RECENT);
-      setRecent(next);
-      writeRecent(recentKey, next);
-    },
-    [onSelect, recentKey, setRecent, stopGlide],
-  );
+  const select = (emoji: Emoji) => {
+    stopGlide();
+    onSelect(emoji);
+    if (recentKey === false) return;
+    const value = stripVariationSelectors(emoji.value);
+    const next = [
+      value,
+      ...recentRef.current.filter((recentValue) => recentValue !== value),
+    ].slice(0, MAX_RECENT);
+    setRecent(next);
+    writeRecent(recentKey, next);
+  };
 
-  const changeQuery = useCallback(
-    (value: string) => {
-      stopGlide();
-      setQuery(value);
-      setActive(null);
-      jumpTo(0);
-    },
-    [jumpTo, stopGlide],
-  );
+  const changeQuery = (value: string) => {
+    stopGlide();
+    setQuery(value);
+    setActive(null);
+    jumpTo(0);
+  };
 
-  const changeTone = useCallback(
-    (next: SkinTone) => {
-      setToneOpen(false);
-      toneButtonRef.current?.focus();
-      if (skinTone === undefined) {
-        setInternalTone(next);
-        writeTone(next);
-      }
-      onSkinToneChange?.(next);
-    },
-    [onSkinToneChange, skinTone],
-  );
+  const changeTone = (next: SkinTone) => {
+    setToneOpen(false);
+    toneButtonRef.current?.focus();
+    if (skinTone === undefined) {
+      setInternalTone(next);
+      writeTone(next);
+    }
+    onSkinToneChange?.(next);
+  };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing || event.defaultPrevented) return;
@@ -556,7 +551,7 @@ export function EmojiPicker({
     if (event.target !== searchRef.current) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (
-      query.trim().length > 0 &&
+      searching &&
       (event.key === "ArrowLeft" ||
         event.key === "ArrowRight" ||
         event.key === "Home" ||
@@ -617,6 +612,19 @@ export function EmojiPicker({
     );
     if (Math.abs(top - from) > 1) jumpTo(top);
   };
+
+  const toneOptions = [
+    {
+      tone: "none" as const,
+      label: labels.defaultTone ?? labels.skinTone,
+      glyph: SKIN_TONE_BASE,
+    },
+    ...SKIN_TONES.map((value) => ({
+      tone: value,
+      label: labels.skinTones[value],
+      glyph: skinToneVariation(SKIN_TONE_BASE, value),
+    })),
+  ];
 
   return (
     <div
@@ -680,19 +688,7 @@ export function EmojiPicker({
               aria-label={labels.skinTone}
               onKeyDown={onToneKeyDown}
             >
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={tone === "none"}
-                className="ge-tone-item"
-                data-active={tone === "none" ? "" : undefined}
-                title={labels.defaultTone ?? labels.skinTone}
-                aria-label={labels.defaultTone ?? labels.skinTone}
-                onClick={() => changeTone("none")}
-              >
-                {SKIN_TONE_BASE}
-              </button>
-              {SKIN_TONES.map((value) => (
+              {toneOptions.map(({ tone: value, label, glyph }) => (
                 <button
                   key={value}
                   type="button"
@@ -700,11 +696,11 @@ export function EmojiPicker({
                   aria-checked={tone === value}
                   className="ge-tone-item"
                   data-active={tone === value ? "" : undefined}
-                  title={labels.skinTones[value]}
-                  aria-label={labels.skinTones[value]}
+                  title={label}
+                  aria-label={label}
                   onClick={() => changeTone(value)}
                 >
-                  {skinToneVariation(SKIN_TONE_BASE, value)}
+                  {glyph}
                 </button>
               ))}
             </div>
@@ -759,20 +755,33 @@ export function EmojiPicker({
   );
 }
 
-function hasStorage(): boolean {
-  if (typeof window === "undefined") return false;
+function storage(): Storage | null {
   try {
-    return typeof window.localStorage !== "undefined";
+    return typeof window === "undefined" ? null : window.localStorage;
   } catch {
-    return false;
+    return null;
+  }
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return storage()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    storage()?.setItem(key, value);
+  } catch {
   }
 }
 
 function readRecent(key: string): string[] {
-  if (!hasStorage()) return [];
+  const raw = readStorage(key);
+  if (!raw) return [];
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const values = parsed
@@ -786,31 +795,20 @@ function readRecent(key: string): string[] {
 }
 
 function writeRecent(key: string, values: string[]): void {
-  if (!hasStorage()) return;
-  try {
-    localStorage.setItem(key, JSON.stringify(values));
-  } catch {
-  }
+  writeStorage(key, JSON.stringify(values));
+}
+
+const SKIN_TONE_NAMES: ReadonlySet<string> = new Set(["none", ...SKIN_TONES]);
+
+function isSkinTone(value: string): value is SkinTone {
+  return SKIN_TONE_NAMES.has(value);
 }
 
 function readTone(): SkinTone {
-  if (!hasStorage()) return "none";
-  try {
-    const raw = localStorage.getItem(TONE_STORAGE_KEY);
-    return raw !== null && isSkinTone(raw) ? raw : "none";
-  } catch {
-    return "none";
-  }
+  const raw = readStorage(TONE_STORAGE_KEY);
+  return raw !== null && isSkinTone(raw) ? raw : "none";
 }
 
 function writeTone(tone: SkinTone): void {
-  if (!hasStorage()) return;
-  try {
-    localStorage.setItem(TONE_STORAGE_KEY, tone);
-  } catch {
-  }
-}
-
-function isSkinTone(value: string): value is SkinTone {
-  return value === "none" || (SKIN_TONES as readonly string[]).includes(value);
+  writeStorage(TONE_STORAGE_KEY, tone);
 }

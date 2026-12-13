@@ -68,7 +68,3 @@ export function categoryIcon(key: string): string {
 export const SERVER_TAB_ICON = "🧩";
 
 export const RECENT_TAB_ICON = "🕘";
-
-export const GRID_GAP = 2;
-
-export const SKIN_TONE_BASE = "✋";

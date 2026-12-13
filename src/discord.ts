@@ -5,11 +5,20 @@ const CUSTOM_EMOJI = /^<(a?):([\w~]+):(\d+)>$/;
 export function parseCustomEmoji(value: string): CustomEmoji | null {
   const match = CUSTOM_EMOJI.exec(value);
   if (!match) return null;
-  return { name: match[2]!, id: match[3]!, animated: match[1] === "a" };
+  const [, flag = "", name = "", id = ""] = match;
+  return { name, id, animated: flag === "a" };
 }
 
-export function customEmojiToString(emoji: Omit<CustomEmoji, "animated"> & { animated?: boolean }): string {
-  return `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`;
+export function customEmojiToString({
+  name,
+  id,
+  animated = false,
+}: {
+  name: string;
+  id: string;
+  animated?: boolean;
+}): string {
+  return `<${animated ? "a" : ""}:${name}:${id}>`;
 }
 
 export type DiscordComponentEmoji =

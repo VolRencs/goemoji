@@ -1,6 +1,6 @@
 # goemoji
 
-An emoji picker for React 19 with category tabs, search by name and tags, skin
+An emoji picker for React 19.3 with category tabs, search by name and tags, skin
 tones, recents, and Discord server emoji. The only dependency is `react` (a peer
 dependency). The `ru`/`en` dictionaries ship inside the package, so nothing is
 fetched from a third-party CDN at runtime.
@@ -37,14 +37,14 @@ yarn add goemoji
 bun add goemoji
 ```
 
-Requires React 19 or newer and a bundler that understands `exports` (Vite,
-Next.js, webpack 5+, Rollup). The package is ESM-only and ships its own type
-declarations.
+Requires React 19.3 or newer and a bundler that understands `exports` (Vite,
+Next.js, webpack 5+, Rollup). Development requires Node.js 26.13.1+. The
+package is ESM-only and ships its own type declarations.
 
 Install straight from the repository by tag:
 
 ```bash
-pnpm add github:VolRencs/goemoji#v0.3.1
+pnpm add github:VolRencs/goemoji#v1.0.0
 ```
 
 ## Quick start

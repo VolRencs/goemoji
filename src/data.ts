@@ -1,10 +1,4 @@
-export type SkinTone =
-  | "none"
-  | "light"
-  | "medium-light"
-  | "medium"
-  | "medium-dark"
-  | "dark";
+import { customEmojiToString } from "./discord.ts";
 
 export const SKIN_TONES = [
   "light",
@@ -12,9 +6,13 @@ export const SKIN_TONES = [
   "medium",
   "medium-dark",
   "dark",
-] as const satisfies readonly Exclude<SkinTone, "none">[];
+] as const;
 
-export const SKIN_TONE_MODIFIERS: Record<Exclude<SkinTone, "none">, string> = {
+export type SkinTone = "none" | (typeof SKIN_TONES)[number];
+
+export const SKIN_TONE_BASE = "✋";
+
+const SKIN_TONE_MODIFIERS: Record<Exclude<SkinTone, "none">, string> = {
   light: "\u{1F3FB}",
   "medium-light": "\u{1F3FC}",
   medium: "\u{1F3FD}",
@@ -42,7 +40,7 @@ export type EmojiData = {
   emojis: Emoji[];
 };
 
-export const SERVER_CATEGORY = -1;
+const SERVER_CATEGORY = -1;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -98,7 +96,7 @@ export function parseEmojiData(input: unknown): EmojiData {
 export function serverEmojiToEmoji(server: ServerEmoji): Emoji {
   const { id, name, animated } = server;
   return {
-    value: `<${animated ? "a" : ""}:${name}:${id}>`,
+    value: customEmojiToString(server),
     label: name,
     tags: `${name.replace(/[_-]+/g, " ")} ${name}`.toLowerCase(),
     category: SERVER_CATEGORY,
@@ -147,9 +145,8 @@ function scoreEmoji(emoji: Emoji, needle: string): number {
   if (label.startsWith(needle)) return 60;
   if (label.includes(needle)) return 40;
 
-  for (const rawTag of emoji.tags.split(" ")) {
-    if (!rawTag) continue;
-    const tag = rawTag.toLowerCase();
+  for (const tag of emoji.tags.toLowerCase().split(" ")) {
+    if (!tag) continue;
     if (tag === needle) return 25;
     if (tag.startsWith(needle)) return 15;
     if (tag.includes(needle)) return 8;
@@ -264,7 +261,7 @@ export function visibleRange(
 export function sectionAt(
   layout: Layout,
   scrollTop: number,
-  maxScroll = Number.POSITIVE_INFINITY,
+  maxScroll: number = Number.POSITIVE_INFINITY,
 ): number {
   if (scrollTop >= maxScroll - 1 && maxScroll > 0) {
     for (let index = layout.sectionRows.length - 1; index >= 0; index--) {

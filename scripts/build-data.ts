@@ -21,6 +21,8 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+mkdirSync(OUT, { recursive: true });
+
 for (const locale of LOCALES) {
   const emojis = JSON.parse(
     readFileSync(join(SOURCE, locale, "data.json"), "utf8"),
@@ -35,13 +37,16 @@ for (const locale of LOCALES) {
   const categoryOf = new Map(groups.map((group, index) => [group.order, index]));
 
   const rows = emojis
-    .filter((emoji) => emoji.group !== undefined && categoryOf.has(emoji.group))
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((emoji) => [
+    .flatMap((emoji) => {
+      const category = emoji.group === undefined ? undefined : categoryOf.get(emoji.group);
+      return category === undefined ? [] : [{ emoji, category }];
+    })
+    .sort((a, b) => (a.emoji.order ?? 0) - (b.emoji.order ?? 0))
+    .map(({ emoji, category }) => [
       emoji.emoji,
       emoji.label,
       (emoji.tags ?? []).join(" "),
-      categoryOf.get(emoji.group as number) as number,
+      category,
     ]);
 
   const slim = {
@@ -54,7 +59,6 @@ for (const locale of LOCALES) {
     emojis: rows,
   };
   const json = JSON.stringify(slim) + "\n";
-  mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, `${locale}.json`), json);
 
   console.log(

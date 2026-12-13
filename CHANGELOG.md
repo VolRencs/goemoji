@@ -3,6 +3,27 @@
 Формат: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [1.0.0] — 2026-12-13
+
+### Изменено
+
+- Минимальные версии: React 19.3 и Node.js 26.13.1. `useEmojiData` переведён
+  на `useEffectEvent` и больше не хранит функцию загрузки в отдельном ref.
+- Обновлены инструменты: `tsdown` и `@tsdown/css` 0.23.10, Vite 8.4.2,
+  `@types/node` 26.6.12, `@types/react` 19.3.3, pnpm 12.29.0.
+- Типы собираются Oxc по `isolatedDeclarations`: сборка больше не зависит от
+  устаревшего tsgo-бэкенда TypeScript 7.0.
+- Внутренняя чистка: убраны лишние `useCallback`-обёртки, дублирование меню
+  тонов кожи и localStorage-хелперов, упрощены раскладка и поиск.
+- CSS переведён на современный синтаксис `rgb(... / ...)`; классы `ge-*` и
+  переменные `--ge-*` не изменились.
+
+### Совместимость
+
+- Публичный API, разметка, CSS-классы/переменные и формат `data` v1 остались
+  прежними. GOPlay.bot продолжит работать после обновления зависимости до
+  `^1.0.0`; текущий диапазон `^0.3.1` версию 1.0.0 не подхватит.
+
 ## [0.3.1] — 2026-10-28
 
 ### Добавлено
@@ -72,6 +93,7 @@
 поиском по названиям и тегам, тонами кожи, «Недавними» и серверными эмодзи Discord.
 Словари ru/en собраны из emojibase-data.
 
+[1.0.0]: https://github.com/VolRencs/goemoji/releases/tag/v1.0.0
 [0.3.1]: https://github.com/VolRencs/goemoji/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/VolRencs/goemoji/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/VolRencs/goemoji/compare/v0.1.0...v0.2.0

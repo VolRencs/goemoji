@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type UserConfig } from "vite";
 
-export default defineConfig({
+const config: UserConfig = defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   oxc: { jsx: { runtime: "automatic" } },
   server: { port: 5199 },
@@ -11,3 +11,5 @@ export default defineConfig({
     },
   },
 });
+
+export default config;

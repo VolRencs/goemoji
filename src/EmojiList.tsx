@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactElement, RefObject } from "react";
 import { customEmojiUrl } from "./discord.ts";
 import { skinToneVariation, type Cell, type Emoji, type Layout, type SkinTone } from "./data.ts";
 
@@ -34,7 +34,7 @@ export function EmojiList({
   onScroll,
   onInterrupt,
   onSelect,
-}: EmojiListProps) {
+}: EmojiListProps): ReactElement {
   const rows = layout.rows.slice(start, end);
   const windowTop = layout.offsets[start] ?? 0;
 
@@ -47,7 +47,6 @@ export function EmojiList({
       aria-label={label}
       onScroll={onScroll}
       onWheel={onInterrupt}
-      onTouchStart={onInterrupt}
       onPointerDown={onInterrupt}
     >
       <div className="ge-sizer" style={{ height: layout.totalHeight }}>
@@ -114,7 +113,12 @@ function EmojiCell({ id, emoji, tone, active, onSelect }: EmojiCellProps) {
       onClick={() => onSelect(emoji)}
     >
       {server ? (
-        <img src={customEmojiUrl(server.id, server.animated)} alt="" loading="lazy" draggable={false} />
+        <img
+          src={customEmojiUrl(server.id, server.animated)}
+          alt=""
+          loading="lazy"
+          draggable={false}
+        />
       ) : (
         skinToneVariation(emoji.value, tone)
       )}
