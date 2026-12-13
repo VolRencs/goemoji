@@ -28,22 +28,18 @@
 
 ## Установка
 
+Релиз распространяется через GitHub Releases:
+
 ```bash
-npm install goemoji
-pnpm add goemoji
-yarn add goemoji
-bun add goemoji
+pnpm add github:VolRencs/goemoji#v1.0.0
+npm install github:VolRencs/goemoji#v1.0.0
+yarn add github:VolRencs/goemoji#v1.0.0
+bun add github:VolRencs/goemoji#v1.0.0
 ```
 
 Нужен React 19.3 или новее и сборщик, понимающий `exports` (Vite, Next.js,
 webpack 5+, Rollup). Для разработки требуется Node.js 26.13.1+. Пакет
 поставляется как ESM вместе с объявлениями типов.
-
-Установка напрямую из репозитория по тегу:
-
-```bash
-pnpm add github:VolRencs/goemoji#v1.0.0
-```
 
 ## Быстрый старт
 
