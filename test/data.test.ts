@@ -1,6 +1,4 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "bun:test";
 import { parseEmojiData, serverEmojiToEmoji } from "../src/data.ts";
 
 const minimal = {
@@ -13,9 +11,9 @@ const minimal = {
 describe("parseEmojiData", () => {
   it("разбирает корректные данные", () => {
     const data = parseEmojiData(minimal);
-    assert.equal(data.locale, "ru");
-    assert.equal(data.categories.length, 1);
-    assert.deepEqual(data.emojis[0], {
+    expect(data.locale).toBe("ru");
+    expect(data.categories.length).toBe(1);
+    expect(data.emojis[0]).toEqual({
       value: "😀",
       label: "улыбается",
       tags: "улыбка смех",
@@ -25,54 +23,45 @@ describe("parseEmojiData", () => {
 
   it("подставляет локаль по умолчанию", () => {
     const { locale: _locale, ...rest } = minimal;
-    assert.equal(parseEmojiData(rest).locale, "en");
+    expect(parseEmojiData(rest).locale).toBe("en");
   });
 
   it("разворачивает namespace JSON-модуля", () => {
-    assert.deepEqual(parseEmojiData({ default: minimal }), parseEmojiData(minimal));
+    expect(parseEmojiData({ default: minimal })).toEqual(parseEmojiData(minimal));
   });
 
   it("ругается на чужие данные", () => {
-    assert.throws(() => parseEmojiData(null), /v: 1/);
-    assert.throws(() => parseEmojiData({ v: 2 }), /v: 1/);
-    assert.throws(() => parseEmojiData({ v: 1, categories: [], emojis: {} }), /categories/);
-    assert.throws(
-      () => parseEmojiData({ v: 1, categories: [{}], emojis: [] }),
-      /категория/,
-    );
-    assert.throws(
-      () => parseEmojiData({ v: 1, categories: minimal.categories, emojis: [["😀"]] }),
-      /повреждён/,
-    );
-    assert.throws(
-      () =>
-        parseEmojiData({
-          v: 1,
-          categories: minimal.categories,
-          emojis: [["", "улыбается", "", 0]],
-        }),
-      /пустой/,
-    );
-    assert.throws(
-      () =>
-        parseEmojiData({
-          v: 1,
-          categories: minimal.categories,
-          emojis: [["😀", "улыбается", "", 5]],
-        }),
-      /неизвестную категорию/,
-    );
+    expect(() => parseEmojiData(null)).toThrow(/v: 1/);
+    expect(() => parseEmojiData({ v: 2 })).toThrow(/v: 1/);
+    expect(() => parseEmojiData({ v: 1, categories: [], emojis: {} })).toThrow(/categories/);
+    expect(() => parseEmojiData({ v: 1, categories: [{}], emojis: [] })).toThrow(/категория/);
+    expect(() =>
+      parseEmojiData({ v: 1, categories: minimal.categories, emojis: [["😀"]] }),
+    ).toThrow(/повреждён/);
+    expect(() =>
+      parseEmojiData({
+        v: 1,
+        categories: minimal.categories,
+        emojis: [["", "улыбается", "", 0]],
+      }),
+    ).toThrow(/пустой/);
+    expect(() =>
+      parseEmojiData({
+        v: 1,
+        categories: minimal.categories,
+        emojis: [["😀", "улыбается", "", 5]],
+      }),
+    ).toThrow(/неизвестную категорию/);
     for (const category of [0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      assert.throws(
+      expect(
         () =>
           parseEmojiData({
             v: 1,
             categories: minimal.categories,
             emojis: [["😀", "улыбается", "", category]],
           }),
-        /неизвестную категорию/,
         String(category),
-      );
+      ).toThrow(/неизвестную категорию/);
     }
   });
 });
@@ -80,36 +69,37 @@ describe("parseEmojiData", () => {
 describe("serverEmojiToEmoji", () => {
   it("собирает значение Discord и теги для поиска", () => {
     const emoji = serverEmojiToEmoji({ id: "42", name: "party_parrot", animated: true });
-    assert.equal(emoji.value, "<a:party_parrot:42>");
-    assert.equal(emoji.label, "party_parrot");
-    assert.deepEqual(emoji.server, { id: "42", animated: true });
-    assert.match(emoji.tags, /party parrot/);
+    expect(emoji.value).toBe("<a:party_parrot:42>");
+    expect(emoji.label).toBe("party_parrot");
+    expect(emoji.server).toEqual({ id: "42", animated: true });
+    expect(emoji.tags).toMatch(/party parrot/);
   });
 });
 
 describe("data/*.json", () => {
   for (const locale of ["ru", "en"]) {
-    it(`${locale}: словарь валиден`, () => {
-      const raw: unknown = JSON.parse(readFileSync(`data/${locale}.json`, "utf8"));
+    it(`${locale}: словарь валиден`, async () => {
+      const raw: unknown = await Bun.file(`data/${locale}.json`).json();
       const data = parseEmojiData(raw);
 
-      assert.equal(data.locale, locale);
-      assert.equal(data.categories.length, 9);
-      assert.ok(data.emojis.length > 1800, `эмодзи: ${data.emojis.length}`);
+      expect(data.locale).toBe(locale);
+      expect(data.categories.length).toBe(9);
+      expect(data.emojis.length).toBeGreaterThan(1800);
 
       const seen = new Set<string>();
       const used = new Set<number>();
       for (const emoji of data.emojis) {
-        assert.ok(emoji.label.length > 0);
-        assert.ok(!seen.has(emoji.value), `дубликат: ${emoji.value}`);
+        expect(emoji.label.length).toBeGreaterThan(0);
+        expect(seen.has(emoji.value), `дубликат: ${emoji.value}`).toBe(false);
         seen.add(emoji.value);
         used.add(emoji.category);
       }
-      assert.equal(used.size, data.categories.length, "есть пустые категории");
+      expect(used.size, "есть пустые категории").toBe(data.categories.length);
 
       for (const category of data.categories) {
-        assert.ok(category.key.length > 0 && category.label.length > 0);
-        assert.equal(category.label[0], category.label[0]?.toUpperCase(), category.label);
+        expect(category.key.length).toBeGreaterThan(0);
+        expect(category.label.length).toBeGreaterThan(0);
+        expect(category.label[0]).toBe(category.label[0]?.toUpperCase());
       }
     });
   }

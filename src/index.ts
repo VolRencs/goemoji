@@ -1,7 +1,6 @@
-"use client";
-
-export { EmojiPicker, type EmojiPickerProps } from "./EmojiPicker.tsx";
-export { useEmojiData, type UseEmojiDataResult } from "./useEmojiData.ts";
+export { default as EmojiPicker } from "./EmojiPicker.svelte";
+export { useEmojiData, type UseEmojiDataResult } from "./useEmojiData.svelte.ts";
+export type { EmojiPickerProps } from "./props.ts";
 export {
   parseEmojiData,
   type Category,

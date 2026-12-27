@@ -1,13 +1,15 @@
 # goemoji
 
-An emoji picker for React 19.3 with category tabs, search by name and tags, skin
-tones, recents, and Discord server emoji. The only dependency is `react` (a peer
-dependency). The `ru`/`en` dictionaries ship inside the package, so nothing is
-fetched from a third-party CDN at runtime.
+An emoji picker for Svelte 5 with category tabs, search by name and tags, skin
+tones, recents, and Discord server emoji. The only dependency is `svelte` (a
+peer dependency). The `ru`/`en` dictionaries ship inside the package, so nothing
+is fetched from a third-party CDN at runtime.
 
-The build is about 6.8 KB gzip of JavaScript and 1.3 KB gzip of CSS. The
-dictionaries are 50.4 KB gzip (`ru`) and 38.4 KB gzip (`en`) and are loaded
-lazily, so they never end up in the initial bundle.
+The runtime source (components, data helpers and the rune loader) is about
+10.2 KB gzip, and the CSS is 1.4 KB gzip; your bundler compiles and minifies
+them with the rest of your app. The dictionaries are 50.0 KB gzip (`ru`) and
+37.5 KB gzip (`en`) and are loaded lazily, so they never end up in the initial
+bundle.
 
 ## Features
 
@@ -21,11 +23,11 @@ lazily, so they never end up in the initial bundle.
   example, one per Discord guild).
 - Server emoji rendered as images, searchable, with an optional guild icon on
   the tab.
-- A row-virtualized list: while scrolling, React re-renders only the changed
+- A row-virtualized list: while scrolling, Svelte updates only the changed
   window, and tab switches are instant.
 - Keyboard navigation and ARIA markup for `combobox`, `listbox`, `tablist`, and
   `menu`.
-- SSR-friendly: components carry `"use client"`, and data is loaded on the
+- SSR-friendly: components render on the server, and data is loaded on the
   client through `useEmojiData`.
 
 ## Install
@@ -33,44 +35,42 @@ lazily, so they never end up in the initial bundle.
 The release is distributed through GitHub Releases:
 
 ```bash
-pnpm add github:VolRencs/goemoji#v1.0.0
-npm install github:VolRencs/goemoji#v1.0.0
-yarn add github:VolRencs/goemoji#v1.0.0
-bun add github:VolRencs/goemoji#v1.0.0
+bun add github:VolRencs/goemoji#v2.0.0
 ```
 
-Requires React 19.3 or newer and a bundler that understands `exports` (Vite,
-Next.js, webpack 5+, Rollup). Development requires Node.js 26.13.1+. The
-package is ESM-only and ships its own type declarations.
+Requires Svelte 5.63 or newer and a bundler with the Svelte plugin that
+understands `exports` (`@sveltejs/vite-plugin-svelte` with Vite, SvelteKit, or
+another Svelte-aware bundler). Development, tests and releases require Bun
+1.5.0+. The package is ESM-only and ships its own type declarations.
 
 ## Quick start
 
-```tsx
-import { useState } from "react";
-import { EmojiPicker, useEmojiData, type Emoji, type ServerEmoji } from "goemoji";
-import "goemoji/styles.css";
+```svelte
+<script lang="ts">
+  import { EmojiPicker, useEmojiData, type Emoji, type ServerEmoji } from "goemoji";
+  import "goemoji/styles.css";
 
-const serverEmojis: ServerEmoji[] = [
-  { id: "100000000000000001", name: "party_parrot", animated: false },
-  { id: "100000000000000002", name: "cat_jam", animated: true },
-];
+  const serverEmojis: ServerEmoji[] = [
+    { id: "100000000000000001", name: "party_parrot", animated: false },
+    { id: "100000000000000002", name: "cat_jam", animated: true },
+  ];
 
-export function ReactionPicker() {
-  const [picked, setPicked] = useState("");
-  const { data, error, loading } = useEmojiData(() => import("goemoji/data/ru.json"));
+  let picked = $state("");
+  const emoji = useEmojiData(() => import("goemoji/data/ru.json"));
+</script>
 
-  if (error) return <p>Could not load emoji: {error.message}</p>;
-  if (loading || !data) return <p>Loading emoji…</p>;
-
-  return (
-    <EmojiPicker
-      data={data}
-      serverEmojis={serverEmojis}
-      recentKey="guild:123"
-      onSelect={(emoji: Emoji) => setPicked(emoji.value)}
-    />
-  );
-}
+{#if emoji.error}
+  <p>Could not load emoji: {emoji.error.message}</p>
+{:else if emoji.loading || !emoji.data}
+  <p>Loading emoji…</p>
+{:else}
+  <EmojiPicker
+    data={emoji.data}
+    {serverEmojis}
+    recentKey="guild:123"
+    onSelect={(selected: Emoji) => (picked = selected.value)}
+  />
+{/if}
 ```
 
 `onSelect` receives an `Emoji`. For Unicode, `value` is the glyph itself
@@ -145,13 +145,29 @@ The selected tone is stored under the `goemoji:tone` `localStorage` key unless
 ### `useEmojiData`
 
 ```ts
-const { data, error, loading } = useEmojiData(load, deps?);
+const emoji = useEmojiData(load);
+emoji.data;    // EmojiData | null
+emoji.error;   // Error | null
+emoji.loading; // boolean
 ```
 
-Loads a dictionary and parses it with `parseEmojiData`. The loader runs on mount
-and again whenever `deps` change; an in-flight request is ignored, and data is
-reset to `null` until the new one resolves. Effects do not run during SSR, so
-`loading` stays `true` there.
+Loads a dictionary and parses it with `parseEmojiData`. Call it during component
+initialization. The loader runs on mount and again whenever a reactive value
+read inside `load` changes; an in-flight request is ignored, and data is reset
+to `null` while the new one loads. Effects do not run during SSR, so `loading`
+stays `true` there. The returned `data`, `error`, and `loading` getters are
+reactive — keep the returned object instead of destructuring it.
+
+```svelte
+<script lang="ts">
+  import { EmojiPicker, useEmojiData } from "goemoji";
+
+  let locale = $state<"ru" | "en">("ru");
+  const emoji = useEmojiData(() =>
+    locale === "ru" ? import("goemoji/data/ru.json") : import("goemoji/data/en.json"),
+  );
+</script>
+```
 
 ### Types
 
@@ -168,7 +184,7 @@ All types, including `EmojiPickerProps`, are exported from the package root.
 
 ### `goemoji/discord`
 
-A React-free entry point for bots, API routes, and reaction handling.
+A framework-free entry point for bots, API routes, and reaction handling.
 
 | Function | Description |
 | --- | --- |
@@ -256,8 +272,8 @@ the variables cover most cases.
 
 The list renders row by row: only the rows inside the virtualization window,
 plus a small overscan, exist in the DOM. On scroll the range is recomputed in a
-`requestAnimationFrame` callback, and React receives new state only when the
-window actually moves. Section headers stick to the top edge, and clicking a tab
+`requestAnimationFrame` callback, and Svelte updates state only when the window
+actually moves. Section headers stick to the top edge, and clicking a tab
 highlights it immediately and glides to the section with a short animation.
 
 Search runs over the in-memory emoji array (1923 entries per locale), so results

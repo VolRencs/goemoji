@@ -6,7 +6,6 @@
     "moduleResolution": "bundler",
     "moduleDetection": "force",
     "forceConsistentCasingInFileNames": true,
-    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -17,10 +16,8 @@
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "isolatedDeclarations": true,
     "erasableSyntaxOnly": true,
     "noUncheckedSideEffectImports": true,
-    "declaration": true,
     "allowImportingTsExtensions": true,
     "paths": {
       "goemoji": ["./src/index.ts"],
@@ -29,7 +26,16 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["bun", "svelte"]
   },
-  "include": ["src", "test", "scripts", "demo", "tsdown.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.svelte",
+    "test",
+    "scripts",
+    "demo/**/*.ts",
+    "demo/**/*.svelte",
+    "demo/vite.config.ts",
+    "svelte.config.js"
+  ]
 }

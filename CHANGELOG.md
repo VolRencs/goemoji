@@ -3,6 +3,42 @@
 Формат: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
 
+## [2.0.0] — 2026-12-27
+
+### Изменено
+
+- Проект переведён с React на Svelte 5.63: `EmojiPicker` и `EmojiList` теперь
+  `.svelte`-компоненты на рунах, `useEmojiData` вынесен в
+  `useEmojiData.svelte.ts`, peer-зависимость — `svelte` вместо `react`.
+- Инструменты проекта полностью переведены на Bun 1.5: `bun.lock` вместо
+  `pnpm-lock.yaml`, `packageManager: bun@1.5.0`, скрипты запускаются через
+  `bun --bun`, тесты переписаны на `bun:test`, JSON-сборка, size-budget и smoke
+  используют Bun API (`Bun.file`, `Bun.write`, `Bun.gzipSync`, `Bun.Glob`),
+  CI и Release — на `oven-sh/setup-bun`, упаковка — `bun pm pack`.
+- Сборка переведена на `@sveltejs/package` 4: рантайм в `dist/src`, объявления
+  в `dist/types`; demo использует `@sveltejs/vite-plugin-svelte`, проверка типов
+  — `svelte-check` с TypeScript 6 (TypeScript 7 остаётся внутренней
+  зависимостью `@sveltejs/package`). `tsdown` больше не используется.
+  Декларации лежат в `types/*.d.ts` и копируются скриптом `scripts/build.ts`
+  (`svelte-package --no-types`): content-mapper TypeScript 7 в dts-режиме не
+  работает под Bun, а TypeScript 6 в `svelte-check` обходится без него.
+- `useEmojiData(load)` больше не принимает массив `deps`: загрузчик
+  перезапускается при изменении реактивных значений, прочитанных внутри `load`.
+  Возвращается объект с реактивными геттерами `data`, `error`, `loading`
+  (деструктурировать его не нужно).
+- `src/storage.ts` — общие localStorage-хелперы для «Недавних» и тона кожи.
+- Smoke-тест рендерит собранный пакет через SSR Svelte; бюджет размера считает
+  `.svelte`-компоненты и JS-модули из `dist/src`.
+- README и README.ru переписаны под Svelte 5 и Bun.
+
+### Совместимость
+
+- Пропсы `EmojiPicker`, классы `ge-*`, CSS-переменные `--ge-*`, формат `data`
+  v1 и `goemoji/discord` не изменились; `goemoji/discord` по-прежнему не зависит
+  от фреймворка.
+- Для использования в GOPlay.bot нужно обновить зависимость до `v2.0.0` и
+  переписать вызовы `useEmojiData` под Svelte 5 (см. README).
+
 ## [1.0.0] — 2026-12-13
 
 ### Изменено
@@ -94,6 +130,7 @@
 поиском по названиям и тегам, тонами кожи, «Недавними» и серверными эмодзи Discord.
 Словари ru/en собраны из emojibase-data.
 
+[2.0.0]: https://github.com/VolRencs/goemoji/releases/tag/v2.0.0
 [1.0.0]: https://github.com/VolRencs/goemoji/releases/tag/v1.0.0
 [0.3.1]: https://github.com/VolRencs/goemoji/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/VolRencs/goemoji/compare/v0.2.0...v0.3.0

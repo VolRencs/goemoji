@@ -1,13 +1,14 @@
 # goemoji
 
-Пикер эмодзи для React 19.3: категории с вкладками, поиск по названию и тегам,
+Пикер эмодзи для Svelte 5: категории с вкладками, поиск по названию и тегам,
 тона кожи, «Недавние» и серверные эмодзи Discord. Единственная зависимость —
-`react` (peer), словари `ru`/`en` лежат внутри пакета, внешние CDN в рантайме не
+`svelte` (peer), словари `ru`/`en` лежат внутри пакета, внешние CDN в рантайме не
 нужны.
 
-Размер сборки: около 6.8 КБ gzip JS и 1.3 КБ gzip CSS. Словари занимают
-50.4 КБ gzip (`ru`) и 38.4 КБ gzip (`en`), но подключаются лениво, поэтому в
-первый бандл не попадают.
+Исходники рантайма (компоненты, хелперы данных и руна-загрузчик) занимают около
+10.2 КБ gzip, CSS — 1.4 КБ gzip; сборщик приложения компилирует и минифицирует
+их вместе с вашим кодом. Словари занимают 50.0 КБ gzip (`ru`) и 37.5 КБ gzip
+(`en`), но подключаются лениво, поэтому в первый бандл не попадают.
 
 ## Возможности
 
@@ -20,10 +21,10 @@
   для каждого сервера Discord.
 - Серверные эмодзи рендерятся картинкой, участвуют в поиске и могут иметь
   собственную иконку на вкладке.
-- Список виртуализирован по строкам: при скролле React перерисовывает только
+- Список виртуализирован по строкам: при скролле Svelte обновляет только
   изменившееся окно, вкладки переключаются мгновенно.
 - Управление с клавиатуры и ARIA-разметка `combobox`/`listbox`/`tablist`/`menu`.
-- SSR-совместимость: компоненты помечены `"use client"`, данные грузятся на
+- SSR-совместимость: компоненты рендерятся на сервере, данные грузятся на
   клиенте через `useEmojiData`.
 
 ## Установка
@@ -31,44 +32,42 @@
 Релиз распространяется через GitHub Releases:
 
 ```bash
-pnpm add github:VolRencs/goemoji#v1.0.0
-npm install github:VolRencs/goemoji#v1.0.0
-yarn add github:VolRencs/goemoji#v1.0.0
-bun add github:VolRencs/goemoji#v1.0.0
+bun add github:VolRencs/goemoji#v2.0.0
 ```
 
-Нужен React 19.3 или новее и сборщик, понимающий `exports` (Vite, Next.js,
-webpack 5+, Rollup). Для разработки требуется Node.js 26.13.1+. Пакет
-поставляется как ESM вместе с объявлениями типов.
+Нужен Svelte 5.63 или новее и сборщик с Svelte-плагином, понимающим `exports`
+(`@sveltejs/vite-plugin-svelte` с Vite, SvelteKit и другие Svelte-сборщики). Для
+разработки, тестов и релизов требуется Bun 1.5.0+. Пакет поставляется как ESM
+вместе с объявлениями типов.
 
 ## Быстрый старт
 
-```tsx
-import { useState } from "react";
-import { EmojiPicker, useEmojiData, type Emoji, type ServerEmoji } from "goemoji";
-import "goemoji/styles.css";
+```svelte
+<script lang="ts">
+  import { EmojiPicker, useEmojiData, type Emoji, type ServerEmoji } from "goemoji";
+  import "goemoji/styles.css";
 
-const serverEmojis: ServerEmoji[] = [
-  { id: "100000000000000001", name: "party_parrot", animated: false },
-  { id: "100000000000000002", name: "cat_jam", animated: true },
-];
+  const serverEmojis: ServerEmoji[] = [
+    { id: "100000000000000001", name: "party_parrot", animated: false },
+    { id: "100000000000000002", name: "cat_jam", animated: true },
+  ];
 
-export function ReactionPicker() {
-  const [picked, setPicked] = useState("");
-  const { data, error, loading } = useEmojiData(() => import("goemoji/data/ru.json"));
+  let picked = $state("");
+  const emoji = useEmojiData(() => import("goemoji/data/ru.json"));
+</script>
 
-  if (error) return <p>Не удалось загрузить эмодзи: {error.message}</p>;
-  if (loading || !data) return <p>Загружаем эмодзи…</p>;
-
-  return (
-    <EmojiPicker
-      data={data}
-      serverEmojis={serverEmojis}
-      recentKey="guild:123"
-      onSelect={(emoji: Emoji) => setPicked(emoji.value)}
-    />
-  );
-}
+{#if emoji.error}
+  <p>Не удалось загрузить эмодзи: {emoji.error.message}</p>
+{:else if emoji.loading || !emoji.data}
+  <p>Загружаем эмодзи…</p>
+{:else}
+  <EmojiPicker
+    data={emoji.data}
+    {serverEmojis}
+    recentKey="guild:123"
+    onSelect={(selected: Emoji) => (picked = selected.value)}
+  />
+{/if}
 ```
 
 `onSelect` получает объект `Emoji`. У юникода поле `value` содержит глиф
@@ -143,13 +142,29 @@ Emojibase 18 использует полностью квалифицирова�
 ### `useEmojiData`
 
 ```ts
-const { data, error, loading } = useEmojiData(load, deps?);
+const emoji = useEmojiData(load);
+emoji.data;    // EmojiData | null
+emoji.error;   // Error | null
+emoji.loading; // boolean
 ```
 
-Загружает словарь и разбирает его через `parseEmojiData`. Загрузчик вызывается
-при монтировании и заново при изменении `deps`; незавершённый запрос
+Загружает словарь и разбирает его через `parseEmojiData`. Вызывать нужно при
+инициализации компонента. Загрузчик выполняется при монтировании и заново при
+изменении реактивных значений, прочитанных внутри `load`; незавершённый запрос
 игнорируется, данные сбрасываются в `null` до прихода новых. В SSR эффект не
-выполняется, поэтому `loading` остаётся `true`.
+выполняется, поэтому `loading` остаётся `true`. Геттеры `data`, `error` и
+`loading` реактивны — сохраняйте возвращённый объект, не деструктурируйте его.
+
+```svelte
+<script lang="ts">
+  import { EmojiPicker, useEmojiData } from "goemoji";
+
+  let locale = $state<"ru" | "en">("ru");
+  const emoji = useEmojiData(() =>
+    locale === "ru" ? import("goemoji/data/ru.json") : import("goemoji/data/en.json"),
+  );
+</script>
+```
 
 ### Типы
 
@@ -166,7 +181,8 @@ const { data, error, loading } = useEmojiData(load, deps?);
 
 ### `goemoji/discord`
 
-Модуль без React: подходит для ботов, API-роутов и обработки реакций.
+Модуль, не зависящий от фреймворка: подходит для ботов, API-роутов и обработки
+реакций.
 
 | Функция | Описание |
 | --- | --- |
@@ -252,7 +268,7 @@ sameEmojiValue("❤️", "❤", "❤"); // true
 
 Список рендерится построчно: в DOM находятся только строки из окна
 виртуализации плюс несколько строк запаса. При скролле диапазон
-пересчитывается в `requestAnimationFrame`, и React получает новое состояние
+пересчитывается в `requestAnimationFrame`, и Svelte получает новое состояние
 только если окно действительно сдвинулось. Заголовки секций прилипают к
 верхней границе, а клик по вкладке подсвечивает её сразу и доезжает до секции
 короткой анимацией.

@@ -14,41 +14,39 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version-file: package.json
+          bun-version: 1.5.0
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Typecheck
-        run: pnpm check
+        run: bun run check
 
       - name: Tests
-        run: pnpm test
+        run: bun run test
 
       - name: Check generated data
         run: |
-          pnpm data
+          bun run data
           git diff --exit-code -- data
 
       - name: Check package version matches the tag
         run: |
-          node -e 'const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ""); const version = require("./package.json").version; if (tag !== version) { console.error(`tag ${tag} != package.json ${version}`); process.exit(1); }'
+          bun -e 'const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ""); const { version } = await Bun.file("package.json").json(); if (tag !== version) { console.error(`tag ${tag} != package.json ${version}`); process.exit(1); }'
 
       - name: Package lint, build and attw
-        run: pnpm lint:package
+        run: bun run lint:package
 
       - name: Size budget
-        run: pnpm size
+        run: bun run size
 
       - name: Smoke test the bundle
-        run: pnpm smoke
+        run: bun run smoke
 
       - name: Pack
-        run: pnpm pack
+        run: bun pm pack
 
       - name: Create GitHub release with the tarball
         env:
