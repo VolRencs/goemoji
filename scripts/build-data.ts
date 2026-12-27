@@ -1,3 +1,7 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
+
 const LOCALES = ["ru", "en"] as const;
 const SOURCE = "node_modules/emojibase-data";
 const OUT = "data";
@@ -17,11 +21,15 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const encoder = new TextEncoder();
+mkdirSync(OUT, { recursive: true });
 
 for (const locale of LOCALES) {
-  const emojis = (await Bun.file(`${SOURCE}/${locale}/data.json`).json()) as EmojibaseEmoji[];
-  const messages = (await Bun.file(`${SOURCE}/${locale}/messages.json`).json()) as EmojibaseMessages;
+  const emojis = JSON.parse(
+    readFileSync(join(SOURCE, locale, "data.json"), "utf8"),
+  ) as EmojibaseEmoji[];
+  const messages = JSON.parse(
+    readFileSync(join(SOURCE, locale, "messages.json"), "utf8"),
+  ) as EmojibaseMessages;
 
   const groups = messages.groups
     .filter((group) => group.key !== "component")
@@ -51,15 +59,12 @@ for (const locale of LOCALES) {
     emojis: rows,
   };
   const json = JSON.stringify(slim) + "\n";
-  await Bun.write(`${OUT}/${locale}.json`, json);
+  writeFileSync(join(OUT, `${locale}.json`), json);
 
-  const bytes = encoder.encode(json);
-  const gzip = Bun.gzipSync(bytes);
-  const zstd = Bun.zstdCompressSync(bytes);
   console.log(
     `${locale}: ${rows.length} эмодзи, ${groups.length} категорий, ` +
-      `${(bytes.byteLength / 1024).toFixed(0)}KB raw, ` +
-      `${(gzip.length / 1024).toFixed(1)}KB gzip, ` +
-      `${(zstd.length / 1024).toFixed(1)}KB zstd`,
+      `${(Buffer.byteLength(json) / 1024).toFixed(0)}KB raw, ` +
+      `${(gzipSync(json).length / 1024).toFixed(1)}KB gzip, ` +
+      `${(brotliCompressSync(json).length / 1024).toFixed(1)}KB brotli`,
   );
 }

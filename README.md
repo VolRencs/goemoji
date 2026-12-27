@@ -6,9 +6,9 @@ peer dependency). The `ru`/`en` dictionaries ship inside the package, so nothing
 is fetched from a third-party CDN at runtime.
 
 The runtime source (components, data helpers and the rune loader) is about
-10.2 KB gzip, and the CSS is 1.4 KB gzip; your bundler compiles and minifies
-them with the rest of your app. The dictionaries are 50.0 KB gzip (`ru`) and
-37.5 KB gzip (`en`) and are loaded lazily, so they never end up in the initial
+10.1 KB gzip, and the CSS is 1.4 KB gzip; your bundler compiles and minifies
+them with the rest of your app. The dictionaries are 50.4 KB gzip (`ru`) and
+38.4 KB gzip (`en`) and are loaded lazily, so they never end up in the initial
 bundle.
 
 ## Features
@@ -35,13 +35,16 @@ bundle.
 The release is distributed through GitHub Releases:
 
 ```bash
+pnpm add github:VolRencs/goemoji#v2.0.0
+npm install github:VolRencs/goemoji#v2.0.0
+yarn add github:VolRencs/goemoji#v2.0.0
 bun add github:VolRencs/goemoji#v2.0.0
 ```
 
 Requires Svelte 5.63 or newer and a bundler with the Svelte plugin that
 understands `exports` (`@sveltejs/vite-plugin-svelte` with Vite, SvelteKit, or
-another Svelte-aware bundler). Development, tests and releases require Bun
-1.5.0+. The package is ESM-only and ships its own type declarations.
+another Svelte-aware bundler). Development requires Node.js 26.13.1+. The
+package is ESM-only and ships its own type declarations.
 
 ## Quick start
 

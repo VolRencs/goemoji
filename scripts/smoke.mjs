@@ -1,4 +1,7 @@
-import { expect } from "bun:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { createServer } from "vite";
 import {
@@ -11,7 +14,7 @@ import {
   toDiscordReaction,
 } from "../dist/src/discord.js";
 
-const root = import.meta.dir.slice(0, import.meta.dir.lastIndexOf("/"));
+const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const virtualEntry = "\0virtual:goemoji-smoke";
 
 const server = await createServer({
@@ -37,13 +40,13 @@ const server = await createServer({
       },
     },
     svelte({
-      configFile: `${root}/svelte.config.js`,
+      configFile: path.join(root, "svelte.config.js"),
     }),
   ],
   resolve: {
     conditions: ["svelte"],
     alias: {
-      goemoji: `${root}/dist/src/index.js`,
+      goemoji: path.join(root, "dist/src/index.js"),
     },
   },
 });
@@ -94,43 +97,39 @@ try {
     "👋",
     "--ge-columns: 9",
   ]) {
-    expect(tinyHtml.includes(fragment), `в разметке нет «${fragment}»`).toBe(true);
+    assert.ok(tinyHtml.includes(fragment), `в разметке нет «${fragment}»`);
   }
 
-  expect(
+  assert.ok(
     tinyHtml.indexOf("Сервер") < tinyHtml.indexOf("Смайлики"),
     "секция и вкладка «Сервер» должны идти перед юникод-категориями",
-  ).toBe(true);
+  );
 
-  const data = parseEmojiData(await Bun.file(`${root}/data/ru.json`).json());
-  expect(data.emojis.length, `эмодзи: ${data.emojis.length}`).toBeGreaterThan(1900);
+  const data = parseEmojiData(JSON.parse(readFileSync("data/ru.json", "utf8")));
+  assert.ok(data.emojis.length > 1900, `эмодзи: ${data.emojis.length}`);
   const html = render(EmojiPicker, {
     props: { data, serverEmojis, locale: "ru", onSelect: () => {} },
   }).body;
-  expect(html.length, `подозрительно короткая разметка: ${html.length} символов`).toBeGreaterThan(
-    5000,
-  );
-  expect(html).toContain("Смайлики и эмоции");
-  expect(html).toContain('role="listbox"');
+  assert.ok(html.length > 5000, `подозрительно короткая разметка: ${html.length} символов`);
+  assert.ok(html.includes("Смайлики и эмоции"));
+  assert.ok(html.includes('role="listbox"'));
 
   const hookHtml = render(HookProbe, { props: {} }).body;
-  expect(hookHtml, `неожиданный SSR-вывод useEmojiData: ${hookHtml}`).toContain(
-    "<span>true</span>",
-  );
+  assert.ok(hookHtml.includes("<span>true</span>"), `неожиданный SSR-вывод useEmojiData: ${hookHtml}`);
 
-  expect(parseCustomEmoji("<a:blob:42>")?.animated).toBe(true);
-  expect(stripVariationSelectors("❤️")).toBe("❤");
-  expect(normalizeEmojiText("❤️")).toBe("❤");
-  expect(sameEmojiValue("<a:blob:42>", "blob", "blob:42")).toBe(true);
-  expect(sameEmojiValue("❤️", "❤", "❤")).toBe(true);
-  expect(toDiscordEmoji("<a:blob:42>")).toEqual({ id: "42", name: "blob", animated: true });
-  expect(toDiscordReaction("<:blob:42>")).toBe("blob:42");
+  assert.equal(parseCustomEmoji("<a:blob:42>")?.animated, true);
+  assert.equal(stripVariationSelectors("❤️"), "❤");
+  assert.equal(normalizeEmojiText("❤️"), "❤");
+  assert.equal(sameEmojiValue("<a:blob:42>", "blob", "blob:42"), true);
+  assert.equal(sameEmojiValue("❤️", "❤", "❤"), true);
+  assert.deepEqual(toDiscordEmoji("<a:blob:42>"), { id: "42", name: "blob", animated: true });
+  assert.equal(toDiscordReaction("<:blob:42>"), "blob:42");
 
-  const indexBundle = await Bun.file(`${root}/dist/src/index.js`).text();
-  expect(indexBundle).toContain('from "./EmojiPicker.svelte"');
-  const discordBundle = await Bun.file(`${root}/dist/src/discord.js`).text();
+  const indexBundle = readFileSync("dist/src/index.js", "utf8");
+  assert.ok(indexBundle.includes('from "./EmojiPicker.svelte"'), "в dist/src/index.js нет компонента");
+  const discordBundle = readFileSync("dist/src/discord.js", "utf8");
   for (const forbidden of ["react", "svelte"]) {
-    expect(discordBundle.includes(forbidden), `в goemoji/discord попал ${forbidden}`).toBe(false);
+    assert.ok(!discordBundle.includes(forbidden), `в goemoji/discord попал ${forbidden}`);
   }
 
   output = { tinyHtml, html };

@@ -12,29 +12,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
         with:
-          bun-version: 1.5.0
+          node-version-file: package.json
+          cache: pnpm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Typecheck
-        run: bun run check
+        run: pnpm check
 
       - name: Tests
-        run: bun run test
+        run: pnpm test
 
       - name: Check generated data
         run: |
-          bun run data
+          pnpm data
           git diff --exit-code -- data
 
       - name: Package lint, build and attw
-        run: bun run lint:package
+        run: pnpm lint:package
 
       - name: Size budget
-        run: bun run size
+        run: pnpm size
 
       - name: Smoke test the bundle
-        run: bun run smoke
+        run: pnpm smoke

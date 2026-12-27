@@ -12,9 +12,9 @@
     "access": "public"
   },
   "engines": {
-    "bun": ">=1.5.0"
+    "node": ">=26.13.1 <27"
   },
-  "packageManager": "bun@1.5.0",
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/VolRencs/goemoji.git"
@@ -59,16 +59,16 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "bun scripts/build.ts",
-    "check": "bun --bun svelte-check --tsconfig ./tsconfig.json",
-    "test": "bun test",
-    "data": "bun scripts/build-data.ts",
-    "size": "bun scripts/size-budget.ts",
-    "smoke": "bun scripts/smoke.mjs",
-    "lint:package": "bun run build && bun --bun publint --strict && bun --bun attw --pack . --profile esm-only --exclude-entrypoints ./styles.css",
-    "dev": "bun --bun vite --config demo/vite.config.ts",
-    "prepare": "bun scripts/build.ts",
-    "prepublishOnly": "bun run check && bun run test && bun run lint:package && bun run size && bun run smoke"
+    "build": "svelte-package --input src --output dist",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "node --test test/*.test.ts",
+    "data": "node scripts/build-data.ts",
+    "size": "node scripts/size-budget.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "lint:package": "pnpm build && publint --strict && attw --pack . --profile esm-only --exclude-entrypoints ./styles.css",
+    "dev": "vite --config demo/vite.config.ts",
+    "prepare": "svelte-package --input src --output dist",
+    "prepublishOnly": "pnpm check && pnpm test && pnpm lint:package && pnpm size && pnpm smoke"
   },
   "peerDependencies": {
     "svelte": "^5.63.0"
@@ -76,14 +76,15 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
     "@sveltejs/package": "^4.0.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
-    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
     "emojibase": "^18.0.0",
     "emojibase-data": "^18.0.0",
     "publint": "^0.3.25",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

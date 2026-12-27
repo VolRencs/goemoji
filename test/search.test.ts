@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { searchEmojis, serverEmojiToEmoji, type Emoji } from "../src/data.ts";
 
 function emoji(value: string, label: string, tags = "", category = 0): Emoji {
@@ -14,48 +15,48 @@ const all = [heart, wave, cat, parrot];
 describe("searchEmojis", () => {
   it("пустой запрос возвращает копию списка", () => {
     const result = searchEmojis(all, "   ");
-    expect(result).toEqual(all);
-    expect(result).not.toBe(all);
+    assert.deepEqual(result, all);
+    assert.notEqual(result, all);
   });
 
   it("ищет по названию без учёта регистра", () => {
-    expect(searchEmojis(all, "СЕРДЦЕ")).toEqual([heart]);
+    assert.deepEqual(searchEmojis(all, "СЕРДЦЕ"), [heart]);
   });
 
   it("ищет по тегам", () => {
-    expect(searchEmojis(all, "кошка")).toEqual([cat]);
-    expect(searchEmojis(all, "взмах")).toEqual([wave]);
+    assert.deepEqual(searchEmojis(all, "кошка"), [cat]);
+    assert.deepEqual(searchEmojis(all, "взмах"), [wave]);
   });
 
   it("название весит больше тега", () => {
     const labelHit = emoji("1️⃣", "сердце", "");
     const tagHit = emoji("2️⃣", "что-то", "сердце");
-    expect(searchEmojis([tagHit, labelHit], "сердце")).toEqual([labelHit, tagHit]);
+    assert.deepEqual(searchEmojis([tagHit, labelHit], "сердце"), [labelHit, tagHit]);
   });
 
   it("точное совпадение выше префикса, префикс выше подстроки", () => {
     const exact = emoji("1️⃣", "кот", "");
     const prefix = emoji("2️⃣", "котик", "");
     const inner = emoji("3️⃣", "рокот", "");
-    expect(searchEmojis([inner, prefix, exact], "кот")).toEqual([exact, prefix, inner]);
+    assert.deepEqual(searchEmojis([inner, prefix, exact], "кот"), [exact, prefix, inner]);
   });
 
   it("не зависит от регистра тегов", () => {
     const vampire = emoji("🧛", "вампир", "Дракула граф");
-    expect(searchEmojis([vampire], "дракула")).toEqual([vampire]);
-    expect(searchEmojis([vampire], "Дракула")).toEqual([vampire]);
+    assert.deepEqual(searchEmojis([vampire], "дракула"), [vampire]);
+    assert.deepEqual(searchEmojis([vampire], "Дракула"), [vampire]);
 
     const ok = emoji("👌", "жест", "OK");
-    expect(searchEmojis([ok], "ok")).toEqual([ok]);
-    expect(searchEmojis([ok], "OK")).toEqual([ok]);
+    assert.deepEqual(searchEmojis([ok], "ok"), [ok]);
+    assert.deepEqual(searchEmojis([ok], "OK"), [ok]);
   });
 
   it("находит серверные эмодзи по частям имени", () => {
-    expect(searchEmojis(all, "parrot")).toEqual([parrot]);
-    expect(searchEmojis(all, "party_parrot")).toEqual([parrot]);
+    assert.deepEqual(searchEmojis(all, "parrot"), [parrot]);
+    assert.deepEqual(searchEmojis(all, "party_parrot"), [parrot]);
   });
 
   it("возвращает пустой список, если ничего не найдено", () => {
-    expect(searchEmojis(all, "зебра")).toEqual([]);
+    assert.deepEqual(searchEmojis(all, "зебра"), []);
   });
 });

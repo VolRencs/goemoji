@@ -1,4 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
 import { SKIN_TONES, skinToneVariation, stripSkinTone, supportsSkinTone } from "../src/data.ts";
 
 const ZWJ = "\u200D";
@@ -10,31 +12,34 @@ type EmojibaseEmoji = {
 
 describe("тона кожи", () => {
   it("не трогает эмодзи без поддержки тонов", () => {
-    expect(supportsSkinTone("🏳️‍🌈")).toBe(false);
-    expect(skinToneVariation("🏳️‍🌈", "dark")).toBe("🏳️‍🌈");
-    expect(skinToneVariation("😀", "medium")).toBe("😀");
+    assert.equal(supportsSkinTone("🏳️‍🌈"), false);
+    assert.equal(skinToneVariation("🏳️‍🌈", "dark"), "🏳️‍🌈");
+    assert.equal(skinToneVariation("😀", "medium"), "😀");
   });
 
   it("none снимает уже выбранный тон", () => {
-    expect(skinToneVariation("👋🏿", "none")).toBe("👋");
-    expect(stripSkinTone("👋🏿")).toBe("👋");
+    assert.equal(skinToneVariation("👋🏿", "none"), "👋");
+    assert.equal(stripSkinTone("👋🏿"), "👋");
   });
 
   it("подставляет и меняет тон", () => {
-    expect(skinToneVariation("👋", "light")).toBe("👋🏻");
-    expect(skinToneVariation("👋🏽", "dark")).toBe("👋🏿");
-    expect(skinToneVariation("🫹", "dark")).toBe("🫹🏿");
-    expect(skinToneVariation("🫺", "light")).toBe("🫺🏻");
+    assert.equal(skinToneVariation("👋", "light"), "👋🏻");
+    assert.equal(skinToneVariation("👋🏽", "dark"), "👋🏿");
+    assert.equal(skinToneVariation("🫹", "dark"), "🫹🏿");
+    assert.equal(skinToneVariation("🫺", "light"), "🫺🏻");
   });
 
   it("🤝 внутри ZWJ-последовательности тон не получает", () => {
-    expect(skinToneVariation(`🧑${ZWJ}🤝${ZWJ}🧑`, "dark")).toBe(
+    assert.equal(
+      skinToneVariation(`🧑${ZWJ}🤝${ZWJ}🧑`, "dark"),
       `🧑🏿${ZWJ}🤝${ZWJ}🧑🏿`,
     );
   });
 
-  it("совпадает с данными emojibase для всех тонов ru-словаря", async () => {
-    const emojis = (await Bun.file("node_modules/emojibase-data/ru/data.json").json()) as EmojibaseEmoji[];
+  it("совпадает с данными emojibase для всех тонов ru-словаря", () => {
+    const emojis = JSON.parse(
+      readFileSync("node_modules/emojibase-data/ru/data.json", "utf8"),
+    ) as EmojibaseEmoji[];
 
     const mismatches: string[] = [];
     let compared = 0;
@@ -52,7 +57,7 @@ describe("тона кожи", () => {
       }
     }
 
-    expect(compared, `сравнений: ${compared}`).toBeGreaterThan(1500);
-    expect(mismatches.slice(0, 5)).toEqual([]);
+    assert.ok(compared > 1500, `сравнений: ${compared}`);
+    assert.deepEqual(mismatches.slice(0, 5), []);
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   customEmojiToString,
   customEmojiUrl,
@@ -12,7 +13,7 @@ import {
 
 describe("parseCustomEmoji", () => {
   it("разбирает обычный серверный эмодзи", () => {
-    expect(parseCustomEmoji("<:party_parrot:123456789012345678>")).toEqual({
+    assert.deepEqual(parseCustomEmoji("<:party_parrot:123456789012345678>"), {
       name: "party_parrot",
       id: "123456789012345678",
       animated: false,
@@ -20,7 +21,7 @@ describe("parseCustomEmoji", () => {
   });
 
   it("разбирает анимированный", () => {
-    expect(parseCustomEmoji("<a:blob:987654321098765432>")).toEqual({
+    assert.deepEqual(parseCustomEmoji("<a:blob:987654321098765432>"), {
       name: "blob",
       id: "987654321098765432",
       animated: true,
@@ -29,102 +30,100 @@ describe("parseCustomEmoji", () => {
 
   it("возвращает null для юникода и мусора", () => {
     for (const value of ["😀", "party_parrot", "<:name>", "<:name:abc>", "<@123>", "", "<:name:1> "]) {
-      expect(parseCustomEmoji(value), value).toBeNull();
+      assert.equal(parseCustomEmoji(value), null, value);
     }
   });
 });
 
 describe("customEmojiToString", () => {
   it("собирает строку без флага и с флагом", () => {
-    expect(customEmojiToString({ name: "blob", id: "1" })).toBe("<:blob:1>");
-    expect(customEmojiToString({ name: "blob", id: "1", animated: true })).toBe("<a:blob:1>");
+    assert.equal(customEmojiToString({ name: "blob", id: "1" }), "<:blob:1>");
+    assert.equal(customEmojiToString({ name: "blob", id: "1", animated: true }), "<a:blob:1>");
   });
 
   it("переживает round-trip", () => {
     const parsed = parseCustomEmoji("<a:cat_jam:42>");
-    expect(parsed).not.toBeNull();
-    expect(customEmojiToString(parsed!)).toBe("<a:cat_jam:42>");
+    assert.ok(parsed);
+    assert.equal(customEmojiToString(parsed), "<a:cat_jam:42>");
   });
 });
 
 describe("customEmojiUrl", () => {
   it("подставляет формат и размер", () => {
-    expect(customEmojiUrl("42")).toBe("https://cdn.discordapp.com/emojis/42.png?size=64");
-    expect(customEmojiUrl("42", true, 96)).toBe(
+    assert.equal(customEmojiUrl("42"), "https://cdn.discordapp.com/emojis/42.png?size=64");
+    assert.equal(
+      customEmojiUrl("42", true, 96),
       "https://cdn.discordapp.com/emojis/42.gif?size=128",
     );
   });
 
   it("клампит размер и приводит его к степени двойки", () => {
-    expect(customEmojiUrl("42", false, 0)).toBe(
-      "https://cdn.discordapp.com/emojis/42.png?size=16",
-    );
-    expect(customEmojiUrl("42", false, 99999)).toBe(
+    assert.equal(customEmojiUrl("42", false, 0), "https://cdn.discordapp.com/emojis/42.png?size=16");
+    assert.equal(
+      customEmojiUrl("42", false, 99999),
       "https://cdn.discordapp.com/emojis/42.png?size=4096",
     );
-    expect(customEmojiUrl("42", false, Number.NaN)).toBe(
+    assert.equal(
+      customEmojiUrl("42", false, Number.NaN),
       "https://cdn.discordapp.com/emojis/42.png?size=64",
     );
-    expect(customEmojiUrl("42", false, 48.7)).toBe(
+    assert.equal(
+      customEmojiUrl("42", false, 48.7),
       "https://cdn.discordapp.com/emojis/42.png?size=64",
     );
-    expect(customEmojiUrl("42", false, 17)).toBe(
-      "https://cdn.discordapp.com/emojis/42.png?size=16",
-    );
-    expect(customEmojiUrl("42", false, 100)).toBe(
-      "https://cdn.discordapp.com/emojis/42.png?size=128",
-    );
+    assert.equal(customEmojiUrl("42", false, 17), "https://cdn.discordapp.com/emojis/42.png?size=16");
+    assert.equal(customEmojiUrl("42", false, 100), "https://cdn.discordapp.com/emojis/42.png?size=128");
   });
 });
 
 describe("stripVariationSelectors", () => {
   it("убирает только вариационные селекторы, сохраняя ZWJ", () => {
-    expect(stripVariationSelectors("❤️")).toBe("❤");
-    expect(stripVariationSelectors("🏳️‍🌈")).toBe("🏳‍🌈");
-    expect(stripVariationSelectors("😀")).toBe("😀");
+    assert.equal(stripVariationSelectors("❤️"), "❤");
+    assert.equal(stripVariationSelectors("🏳️‍🌈"), "🏳‍🌈");
+    assert.equal(stripVariationSelectors("😀"), "😀");
   });
 });
 
 describe("Discord-представления", () => {
   it("собирает emoji для компонента", () => {
-    expect(toDiscordEmoji("<a:blob:42>")).toEqual({
+    assert.deepEqual(toDiscordEmoji("<a:blob:42>"), {
       id: "42",
       name: "blob",
       animated: true,
     });
-    expect(toDiscordEmoji("❤️")).toEqual({ name: "❤" });
-    expect(toDiscordEmoji("")).toBeUndefined();
-    expect(toDiscordEmoji(null)).toBeUndefined();
+    assert.deepEqual(toDiscordEmoji("❤️"), { name: "❤" });
+    assert.equal(toDiscordEmoji(""), undefined);
+    assert.equal(toDiscordEmoji(null), undefined);
   });
 
   it("собирает emoji для реакции", () => {
-    expect(toDiscordReaction("<:blob:42>")).toBe("blob:42");
-    expect(toDiscordReaction("❤️")).toBe("❤");
+    assert.equal(toDiscordReaction("<:blob:42>"), "blob:42");
+    assert.equal(toDiscordReaction("❤️"), "❤");
   });
 });
 
 describe("normalizeEmojiText", () => {
   it("убирает вариационные селекторы и ZWJ", () => {
-    expect(normalizeEmojiText("❤️")).toBe("❤");
-    expect(normalizeEmojiText("🏳️‍🌈")).toBe("🏳🌈");
-    expect(normalizeEmojiText("😀")).toBe("😀");
+    assert.equal(normalizeEmojiText("❤️"), "❤");
+    assert.equal(normalizeEmojiText("🏳️‍🌈"), "🏳🌈");
+    assert.equal(normalizeEmojiText("😀"), "😀");
   });
 });
 
 describe("sameEmojiValue", () => {
   it("сравнивает серверные эмодзи по id", () => {
-    expect(sameEmojiValue("<a:blob:777>", "blob", "blob:777")).toBe(true);
-    expect(sameEmojiValue("<a:blob:777>", "blob", "blob:888")).toBe(false);
+    assert.equal(sameEmojiValue("<a:blob:777>", "blob", "blob:777"), true);
+    assert.equal(sameEmojiValue("<a:blob:777>", "blob", "blob:888"), false);
   });
 
   it("не путает id с его суффиксом в identifier", () => {
-    expect(sameEmojiValue("<:blob:777>", "blob", "blob:1777")).toBe(false);
-    expect(sameEmojiValue("<:blob:777>", "blob", "blob:777")).toBe(true);
+    assert.equal(sameEmojiValue("<:blob:777>", "blob", "blob:1777"), false);
+    assert.equal(sameEmojiValue("<:blob:777>", "blob", "blob:777"), true);
   });
 
   it("сравнивает юникод с точностью до селекторов", () => {
-    expect(sameEmojiValue("❤️", "❤", "❤")).toBe(true);
-    expect(sameEmojiValue("😀", "😀", "😀")).toBe(true);
-    expect(sameEmojiValue("😀", "😁", "😁")).toBe(false);
+    assert.equal(sameEmojiValue("❤️", "❤", "❤"), true);
+    assert.equal(sameEmojiValue("😀", "😀", "😀"), true);
+    assert.equal(sameEmojiValue("😀", "😁", "😁"), false);
   });
 });

@@ -10,18 +10,9 @@
 - Проект переведён с React на Svelte 5.63: `EmojiPicker` и `EmojiList` теперь
   `.svelte`-компоненты на рунах, `useEmojiData` вынесен в
   `useEmojiData.svelte.ts`, peer-зависимость — `svelte` вместо `react`.
-- Инструменты проекта полностью переведены на Bun 1.5: `bun.lock` вместо
-  `pnpm-lock.yaml`, `packageManager: bun@1.5.0`, скрипты запускаются через
-  `bun --bun`, тесты переписаны на `bun:test`, JSON-сборка, size-budget и smoke
-  используют Bun API (`Bun.file`, `Bun.write`, `Bun.gzipSync`, `Bun.Glob`),
-  CI и Release — на `oven-sh/setup-bun`, упаковка — `bun pm pack`.
 - Сборка переведена на `@sveltejs/package` 4: рантайм в `dist/src`, объявления
   в `dist/types`; demo использует `@sveltejs/vite-plugin-svelte`, проверка типов
-  — `svelte-check` с TypeScript 6 (TypeScript 7 остаётся внутренней
-  зависимостью `@sveltejs/package`). `tsdown` больше не используется.
-  Декларации лежат в `types/*.d.ts` и копируются скриптом `scripts/build.ts`
-  (`svelte-package --no-types`): content-mapper TypeScript 7 в dts-режиме не
-  работает под Bun, а TypeScript 6 в `svelte-check` обходится без него.
+  — `svelte-check` с TypeScript 7. `tsdown` больше не используется.
 - `useEmojiData(load)` больше не принимает массив `deps`: загрузчик
   перезапускается при изменении реактивных значений, прочитанных внутри `load`.
   Возвращается объект с реактивными геттерами `data`, `error`, `loading`
@@ -29,7 +20,7 @@
 - `src/storage.ts` — общие localStorage-хелперы для «Недавних» и тона кожи.
 - Smoke-тест рендерит собранный пакет через SSR Svelte; бюджет размера считает
   `.svelte`-компоненты и JS-модули из `dist/src`.
-- README и README.ru переписаны под Svelte 5 и Bun.
+- README и README.ru переписаны под Svelte 5.
 
 ### Совместимость
 
